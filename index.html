@@ -277,6 +277,23 @@
     background:var(--text);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;
     opacity:0;transition:.2s;z-index:50;pointer-events:none;white-space:nowrap}
   .toast.on{opacity:1;transform:translateX(-50%)}
+  .closecard h2 .tag{font-size:11.5px;font-weight:650;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--hint)}
+  .closecard h2 .tag.ok{background:var(--green-soft);color:var(--green)}
+  .flow .tot b{font-size:18px}
+  .flow .minus b{color:var(--danger)}
+  .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+  .pshare{border-radius:14px;background:var(--soft);padding:12px}
+  .pshare .hd{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:8px;min-width:0}
+  .pshare .hd span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pshare .av{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800;flex:none}
+  .pshare .ln{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--hint);padding:2px 0}
+  .pshare .ln b{color:var(--text);font-weight:600;white-space:nowrap}
+  .pshare .ln.x b{color:var(--danger)}
+  .pshare .get{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+  .pshare .get small{display:block;font-size:12px;color:var(--hint)}
+  .pshare .get b{font-size:19px;color:var(--green)}
+  .pshare .get b.neg{color:var(--danger)}
+  .closenote{font-size:12.5px;color:var(--hint);margin:10px 2px 0}
 </style>
 </head>
 <body>
@@ -354,6 +371,11 @@
     <h2>Kunlar <small>kunni bosib oching</small></h2>
     <div id="days"></div>
     <button class="btn ghost sm owner-only" id="addPast">+ Boshqa kunga o'tkazma qo'shish</button>
+  </div>
+
+  <div class="card closecard" id="closeCard">
+    <h2><span>Oy yakuni</span> <span class="tag" id="ocTag">—</span></h2>
+    <div id="ocBody"><div class="empty">Yuklanmoqda…</div></div>
   </div>
 
   <div class="card" id="expCard">
@@ -747,7 +769,7 @@ function showTab(v){
   // xarajatlar va hamkorlar kartalari — ikkala bo'limda umumiy
   const host = MODE==="usd" ? $("uShared") : $("v-rep");
   const before = MODE==="usd" ? null : $("err2");
-  host.insertBefore($("expCard"), before); host.insertBefore($("partnersCard"), before);
+  host.insertBefore($("closeCard"), before); host.insertBefore($("expCard"), before); host.insertBefore($("partnersCard"), before);
   if (v==="rep") (MODE==="usd" ? loadUReport : loadReport)();
   if (v==="new" && MODE==="usd" && !uMainDay && booted && ROLE==="ega") loadUMainDay(TODAY);
   window.scrollTo({top:0});
@@ -1142,6 +1164,38 @@ function uAfterChange(dayData, msg){
   loadUMainDay();
 }
 
+/* =================== oy yakuni (foyda ikkiga bo'linadi) =================== */
+let ocSeq = 0;
+async function loadClose(){
+  const seq = ++ocSeq, oy = curMonth;
+  try{
+    const d = await api("/api/month_close",{oy});
+    if (seq===ocSeq && oy===curMonth) renderClose(d);
+  }catch(e){ if (seq===ocSeq) $("ocBody").innerHTML = `<div class="empty" style="color:var(--danger)">${esc(e.message)}</div>`; }
+}
+function renderClose(d){
+  const [y,mo] = d.oy.split("-").map(Number);
+  const tag = $("ocTag");
+  tag.className = "tag" + (d.tugagan||d.oxirgi_kun ? " ok" : "");
+  tag.textContent = d.tugagan ? "yakunlangan" : d.oxirgi_kun ? "bugun oy oxiri" : "oy tugamagan";
+  const fr = (l,v,c="") => `<div class="fr ${c}"><span>${l}</span><b>${v}</b></div>`;
+  let h = `<div class="flow">`
+    + fr("¥ Yuan foydasi", prof(d.yuan_foyda))
+    + fr("$ Dollar foydasi", prof(d.usd_foyda))
+    + fr("Jami foyda", prof(d.jami), "tot");
+  if (d.other) h += fr("Other xarajat", "−"+usd(d.other), "minus") + fr("Bo'linadigan", prof(d.umumiy), "tot");
+  h += fr("Ikkiga bo'linadi <em>har biriga</em>", prof(d.ulush), "fy") + `</div><div class="split">`;
+  h += d.sheriklar.map(p=>`<div class="pshare">
+      <div class="hd"><div class="av" style="background:${BCOL[p.ism]||"#888"}">${esc(p.ism[0])}</div><span>${esc(p.ism)}</span></div>
+      <div class="ln"><span>Ulush</span><b>${prof(p.ulush)}</b></div>
+      <div class="ln ${p.xarajat?"x":""}"><span>Xarajat</span><b>${p.xarajat ? "−"+usd(p.xarajat) : "$0"}</b></div>
+      <div class="get"><small>Oladi</small><b class="${p.oladi<0?"neg":""}">${prof(p.oladi)}</b></div>
+    </div>`).join("") + `</div>`;
+  h += `<p class="closenote">${d.tugagan||d.oxirgi_kun ? "" : `Yakuniy hisob ${pd(d.gacha).getUTCDate()}-${OYLAR_B[mo-1].toLowerCase()} kuni chiqadi. Hozircha dastlabki raqamlar. `}`
+     + `Kamoliddin va Kozimjon xarajatlari o'z ulushidan, Other — umumiy foydadan ayriladi.</p>`;
+  $("ocBody").innerHTML = h;
+}
+
 /* =================== expenses =================== */
 const BOLIMLAR = ["Kamoliddin","Kozimjon","Other"];
 const BCOL = {Kamoliddin:"#2f6bff", Kozimjon:"#8b5cf6", Other:"#d9822b"};
@@ -1163,6 +1217,7 @@ function renderExpenses(){
       <b>${usd0(x.bolimlar[b]||0)}</b><small>${n} ta</small></button>`;
   }).join("");
   if ($("sheetExpList").classList.contains("on")) renderExpList();
+  loadClose();
 }
 let expBolim = "Kamoliddin";
 function renderExpList(){

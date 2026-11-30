@@ -426,6 +426,53 @@ def xarajatlar_royxati(chat_id: int, dan: str, gacha: str, tur: str = "cny"):
     return {"items": items, "bolimlar": jami, "jami": sum(jami.values())}
 
 
+def oy_chegarasi(oy: str):
+    y, m = map(int, oy.split("-"))
+    keyingi = datetime(y + (m == 12), m % 12 + 1, 1)
+    return f"{oy}-01", (keyingi - timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def oy_yakuni(owner: int, oy: str):
+    """Oy yakuni: yuan + dollar foydasi, Other xarajat umumiydan, qolgani ikkiga bo'linadi,
+    har kim o'z nomidagi xarajatni o'z ulushidan to'laydi."""
+    dan, gacha = oy_chegarasi(oy)
+    yf = yuan_foyda_jami(owner, dan, gacha)
+    uf = usd_foyda_jami(owner, dan, gacha)
+    x = {b: 0.0 for b in XARAJAT_BOLIMLARI}
+    for b, s in db.execute("SELECT bolim, COALESCE(SUM(summa),0) FROM xarajatlar WHERE chat_id=?"
+                           " AND sana BETWEEN ? AND ? GROUP BY bolim", (owner, dan, gacha)):
+        x[b] = x.get(b, 0) + s
+    jami = yf + uf
+    umumiy = jami - x.get("Other", 0)
+    ulush = umumiy / 2
+    sheriklar = [{"ism": b, "ulush": ulush, "xarajat": x.get(b, 0), "oladi": ulush - x.get(b, 0)}
+                 for b in XARAJAT_BOLIMLARI if b != "Other"]
+    return {"oy": oy, "dan": dan, "gacha": gacha, "tugagan": gacha < bugun(),
+            "oxirgi_kun": gacha == bugun(), "yuan_foyda": yf, "usd_foyda": uf, "jami": jami,
+            "other": x.get("Other", 0), "umumiy": umumiy, "ulush": ulush, "sheriklar": sheriklar,
+            "sof": jami - sum(x.values())}
+
+
+def oy_matn(owner: int, oy: str):
+    d = oy_yakuni(owner, oy)
+    y, m = map(int, oy.split("-"))
+    if not (d["yuan_foyda"] or d["usd_foyda"] or d["other"] or any(s["xarajat"] for s in d["sheriklar"])):
+        return None
+    q = [f"🧮 <b>Oy yakuni — {OYLAR[m - 1].capitalize()} {y}</b>"]
+    if not d["tugagan"] and not d["oxirgi_kun"]:
+        q.append("<i>Oy hali tugamagan — dastlabki hisob</i>")
+    q.append(f"\n¥ Yuan foydasi: {fz(d['yuan_foyda'])}\n$ Dollar foydasi: {fz(d['usd_foyda'])}\n"
+             f"<b>Jami foyda: {fz(d['jami'])}</b>")
+    if d["other"]:
+        q.append(f"Other xarajat: −${f(d['other'])}\nBo'linadigan: {fz(d['umumiy'])}")
+    q.append(f"\nIkkiga bo'linadi: har biriga <b>{fz(d['ulush'])}</b>")
+    for s in d["sheriklar"]:
+        q.append(f"\n👤 <b>{s['ism']}</b>\n   Ulush: {fz(s['ulush'])}"
+                 + (f"\n   Xarajat: −${f(s['xarajat'])}" if s["xarajat"] else "")
+                 + f"\n   ✅ Oladi: <b>{fz(s['oladi'])}</b>")
+    return "\n".join(q)
+
+
 def hisobot(chat_id: int, kunlar=None, dan=None, gacha=None):
     """Kunlik hisobot: har bir kun uchun o'tkazmalar soni va jami summalar."""
     sql = ("SELECT sana, COUNT(*), SUM(yuan), SUM(usd), SUM(otkazma), SUM(tannarx),"
@@ -697,6 +744,12 @@ async def api_handler(request: web.Request):
         db.commit()
         return web.json_response(kun_malumoti(owner, row[0]))
 
+    if action == "month_close":
+        oy = body.get("oy")
+        if not (isinstance(oy, str) and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", oy)):
+            return jerr("Oy noto'g'ri")
+        return web.json_response(oy_yakuni(owner, oy))
+
     if action == "usd_day":
         return web.json_response(usd_kun(owner, sana_ol() or bugun()))
 
@@ -949,6 +1002,23 @@ async def kunlik_hisobot_yuborish(bot: Bot):
                     cid, "🌙 <b>Kunlik hisobot</b>\n" + matn, parse_mode="HTML",
                     reply_markup=app_tugma("📊 Batafsil") if WEBAPP_URL else None),
                     f"{cid} ga kunlik hisobot", urinish=10)
+        # Oyning oxirgi kuni — oy yakuni (foyda ikkiga bo'linadi)
+        if (hozir() + timedelta(days=1)).day == 1:
+            oy = sana[:7]
+            dan, gacha = oy_chegarasi(oy)
+            egalar = {r[0] for r in db.execute(
+                "SELECT DISTINCT chat_id FROM amallar WHERE sana BETWEEN ? AND ? "
+                "UNION SELECT DISTINCT chat_id FROM usd_amallar WHERE sana BETWEEN ? AND ?",
+                (dan, gacha, dan, gacha))}
+            for owner in egalar:
+                matn = oy_matn(owner, oy)
+                if not matn:
+                    continue
+                for cid in [owner] + [h["user_id"] for h in hamkorlar_royxati(owner)]:
+                    await _qayta_urin(lambda: bot.send_message(
+                        cid, matn, parse_mode="HTML",
+                        reply_markup=app_tugma("📊 Batafsil") if WEBAPP_URL else None),
+                        f"{cid} ga oy yakuni", urinish=10)
         await asyncio.sleep(61)
 
 
@@ -963,6 +1033,7 @@ YORDAM = (
     "<code>60000 6.60 0.9</code>  yoki olingan dollar bilan  <code>60000 6.60 9200</code>\n\n"
     "📊 /itog — bugungi itog\n"
     "📅 /hisobot — kunlik hisobot (oxirgi 7 kun), /hisobot 30\n"
+    "🧮 /oy — oy yakuni: foyda ikkiga bo'linadi\n"
     "🤝 /hamkor — hamkorni qo'shish (faqat ko'radi)\n"
     "↩️ /ochir — bugungi oxirgi yozuvni o'chirish"
 )
@@ -972,6 +1043,7 @@ YORDAM_HAMKOR = (
     "Hisobni pastdagi <b>«Hisob»</b> tugmasidan ko'rasiz (faqat ko'rish).\n"
     "📊 /itog — bugungi itog\n"
     "📅 /hisobot — kunlik hisobot\n"
+    "🧮 /oy — oy yakuni\n"
     "Har kuni kechqurun kunlik hisobot o'zi keladi."
 )
 
@@ -1090,6 +1162,17 @@ async def hisobot_cmd(m: Message, command: CommandObject):
         f"💵 Foyda: <b>{fz(j['foyda'])}</b>"
     )
     await m.answer("\n".join(satrlar), parse_mode="HTML")
+
+
+@dp.message(Command("oy"))
+async def oy_cmd(m: Message, command: CommandObject):
+    owner, _ = egasi(m.from_user.id)
+    oy = (command.args or "").strip() or bugun()[:7]
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", oy):
+        await m.answer("Masalan: <code>/oy</code> yoki <code>/oy 2026-11</code>", parse_mode="HTML")
+        return
+    matn = oy_matn(owner, oy)
+    await m.answer(matn or f"📭 {oy} oyida foyda yoki xarajat yo'q.", parse_mode="HTML")
 
 
 @dp.message(Command("ochir"))
