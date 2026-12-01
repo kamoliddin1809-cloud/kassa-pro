@@ -449,27 +449,29 @@ def oy_yakuni(owner: int, oy: str):
                  for b in XARAJAT_BOLIMLARI if b != "Other"]
     return {"oy": oy, "dan": dan, "gacha": gacha, "tugagan": gacha < bugun(),
             "oxirgi_kun": gacha == bugun(), "yuan_foyda": yf, "usd_foyda": uf, "jami": jami,
-            "other": x.get("Other", 0), "umumiy": umumiy, "ulush": ulush, "sheriklar": sheriklar,
+            "other": x.get("Other", 0), "umumiy": umumiy, "xarajatlar": x,
+            "xarajat_jami": sum(x.values()), "ulush": ulush, "sheriklar": sheriklar,
             "sof": jami - sum(x.values())}
 
 
 def oy_matn(owner: int, oy: str):
     d = oy_yakuni(owner, oy)
     y, m = map(int, oy.split("-"))
-    if not (d["yuan_foyda"] or d["usd_foyda"] or d["other"] or any(s["xarajat"] for s in d["sheriklar"])):
+    if not (d["yuan_foyda"] or d["usd_foyda"] or d["xarajat_jami"]):
         return None
     q = [f"🧮 <b>Oy yakuni — {OYLAR[m - 1].capitalize()} {y}</b>"]
     if not d["tugagan"] and not d["oxirgi_kun"]:
         q.append("<i>Oy hali tugamagan — dastlabki hisob</i>")
     q.append(f"\n¥ Yuan foydasi: {fz(d['yuan_foyda'])}\n$ Dollar foydasi: {fz(d['usd_foyda'])}\n"
-             f"<b>Jami foyda: {fz(d['jami'])}</b>")
-    if d["other"]:
-        q.append(f"Other xarajat: −${f(d['other'])}\nBo'linadigan: {fz(d['umumiy'])}")
-    q.append(f"\nIkkiga bo'linadi: har biriga <b>{fz(d['ulush'])}</b>")
-    for s in d["sheriklar"]:
-        q.append(f"\n👤 <b>{s['ism']}</b>\n   Ulush: {fz(s['ulush'])}"
-                 + (f"\n   Xarajat: −${f(s['xarajat'])}" if s["xarajat"] else "")
-                 + f"\n   ✅ Oladi: <b>{fz(s['oladi'])}</b>")
+             f"<b>Umumiy foyda: {fz(d['jami'])}</b>")
+    xs = [(b, v) for b, v in d["xarajatlar"].items() if v]
+    if xs:
+        q.append("\n🧾 Xarajatlar:\n" + "\n".join(f"   {b}: −${f(v)}" for b, v in xs))
+    q.append(f"\n✅ <b>Sof foyda: {fz(d['sof'])}</b>")
+    q.append("\n🤝 Bo'linishi:\n" + "\n".join(
+        f"   {s['ism']}: <b>{fz(s['oladi'])}</b>"
+        + (f"  (½ {fz(s['ulush'])} − ${f(s['xarajat'])})" if s["xarajat"] else "")
+        for s in d["sheriklar"]))
     return "\n".join(q)
 
 

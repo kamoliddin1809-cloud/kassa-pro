@@ -1174,25 +1174,27 @@ async function loadClose(){
   }catch(e){ if (seq===ocSeq) $("ocBody").innerHTML = `<div class="empty" style="color:var(--danger)">${esc(e.message)}</div>`; }
 }
 function renderClose(d){
-  const [y,mo] = d.oy.split("-").map(Number);
   const tag = $("ocTag");
   tag.className = "tag" + (d.tugagan||d.oxirgi_kun ? " ok" : "");
   tag.textContent = d.tugagan ? "yakunlangan" : d.oxirgi_kun ? "bugun oy oxiri" : "oy tugamagan";
-  const fr = (l,v,c="") => `<div class="fr ${c}"><span>${l}</span><b>${v}</b></div>`;
+  const fr = (l,v,c="",bc="") => `<div class="fr ${c}"><span>${l}</span><b class="${bc}">${v}</b></div>`;
+  const xs = Object.entries(d.xarajatlar||{}).filter(([b,v])=>v);
   let h = `<div class="flow">`
     + fr("¥ Yuan foydasi", prof(d.yuan_foyda))
     + fr("$ Dollar foydasi", prof(d.usd_foyda))
-    + fr("Jami foyda", prof(d.jami), "tot");
-  if (d.other) h += fr("Other xarajat", "−"+usd(d.other), "minus") + fr("Bo'linadigan", prof(d.umumiy), "tot");
-  h += fr("Ikkiga bo'linadi <em>har biriga</em>", prof(d.ulush), "fy") + `</div><div class="split">`;
+    + fr("Umumiy foyda", prof(d.jami), "tot")
+    + xs.map(([b,v])=>fr(`Xarajat <em>${esc(b)}</em>`, "−"+usd(v), "minus")).join("")
+    + fr("Sof foyda", prof(d.sof), "fy", d.sof<0?"neg":"")
+    + `</div><div class="split">`;
   h += d.sheriklar.map(p=>`<div class="pshare">
       <div class="hd"><div class="av" style="background:${BCOL[p.ism]||"#888"}">${esc(p.ism[0])}</div><span>${esc(p.ism)}</span></div>
-      <div class="ln"><span>Ulush</span><b>${prof(p.ulush)}</b></div>
-      <div class="ln ${p.xarajat?"x":""}"><span>Xarajat</span><b>${p.xarajat ? "−"+usd(p.xarajat) : "$0"}</b></div>
-      <div class="get"><small>Oladi</small><b class="${p.oladi<0?"neg":""}">${prof(p.oladi)}</b></div>
+      <div class="get" style="margin-top:0;padding-top:0;border-top:0"><small>Oladi</small><b class="${p.oladi<0?"neg":""}">${prof(p.oladi)}</b></div>
+      <div class="ln"><span>½ ulush</span><b>${prof(p.ulush)}</b></div>
+      ${p.xarajat ? `<div class="ln x"><span>Xarajati</span><b>−${usd(p.xarajat)}</b></div>` : ""}
     </div>`).join("") + `</div>`;
-  h += `<p class="closenote">${d.tugagan||d.oxirgi_kun ? "" : `Yakuniy hisob ${pd(d.gacha).getUTCDate()}-${OYLAR_B[mo-1].toLowerCase()} kuni chiqadi. Hozircha dastlabki raqamlar. `}`
-     + `Kamoliddin va Kozimjon xarajatlari o'z ulushidan, Other — umumiy foydadan ayriladi.</p>`;
+  const [y,mo] = d.oy.split("-").map(Number);
+  h += `<p class="closenote">${d.tugagan||d.oxirgi_kun ? "" : `Yakuniy hisob ${pd(d.gacha).getUTCDate()}-${OYLAR_B[mo-1].toLowerCase()} kuni chiqadi. `}`
+     + `Sof foyda ikkiga bo'linadi: har kim o'z nomidagi xarajatni o'z ulushidan to'laydi, Other — teng.</p>`;
   $("ocBody").innerHTML = h;
 }
 
