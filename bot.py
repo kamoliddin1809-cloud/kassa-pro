@@ -267,8 +267,9 @@ def hisobla(yuan: float, kurs: float, olingan=None):
 
 def yozuv_qosh(chat_id: int, yuan: float, kurs: float, olingan: float, foiz=None, sana=None):
     h = hisobla(yuan, kurs, olingan)
-    if foiz is None:
-        foiz = (olingan / h["usd"] - 1) * 100
+    foiz_berilgan = foiz is not None
+    if foiz is None:   # olingan qo'lda yozilgan: foiz o'zgarmaydi, odatdagi foiz qoladi
+        foiz = oxirgi_foiz(chat_id)
     now = hozir()
     sana = sana or now.strftime("%Y-%m-%d")
     vaqt = now.strftime("%H:%M") if sana == now.strftime("%Y-%m-%d") else ""
@@ -279,7 +280,7 @@ def yozuv_qosh(chat_id: int, yuan: float, kurs: float, olingan: float, foiz=None
          olingan, h["foyda"], foiz, h["otkazma"], olingan),
     )
     db.commit()
-    kurs_saqla(chat_id, kurs, foiz)
+    kurs_saqla(chat_id, kurs, foiz if foiz_berilgan else None)
     h["foiz"] = foiz
     return h
 
@@ -295,7 +296,7 @@ def yozuv_ozgartir(chat_id: int, rid: int, yuan, kurs, olingan, foiz, sana):
         olingan = round(yuan / kurs * (1 + foiz / 100), 2)
     h = hisobla(yuan, kurs, olingan)
     if foiz is None:
-        foiz = (olingan / h["usd"] - 1) * 100
+        foiz = oxirgi_foiz(chat_id)
     db.execute(
         "UPDATE amallar SET sana=?, yuan=?, kurs=?, usd=?, otkazma=?, tannarx=?, olingan=?,"
         " foyda=?, foiz=?, xizmat=?, jami=? WHERE id=? AND chat_id=?",
@@ -354,7 +355,7 @@ def usd_sozlama(chat_id: int):
 def usd_yoz(chat_id, summa, tan_foiz, swift, olingan, foiz, sana, rid=None):
     h = usd_hisobla(summa, tan_foiz, swift, olingan)
     if foiz is None:
-        foiz = (olingan / summa - 1) * 100
+        foiz = usd_sozlama(chat_id)["foiz"]
     if rid is None:
         now = hozir()
         vaqt = now.strftime("%H:%M") if sana == now.strftime("%Y-%m-%d") else ""

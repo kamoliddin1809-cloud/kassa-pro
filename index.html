@@ -674,7 +674,6 @@ function makeForm(root, {submitText, onSubmit, onDelete}){
   R.olingan.oninput = ()=>{
     manual = R.olingan.value.trim()!=="";
     const b=base(), ol=num(R.olingan.value);
-    if (manual && b && ol>0) R.foiz.value = +((ol/b.u-1)*100).toFixed(3);
     if (!manual) sync(); calc();
   };
   R.sana.onchange = ()=>{ if(!R.sana.value || R.sana.value>TODAY) R.sana.value=TODAY; dateUI(); haptic("sel"); api_.onDate?.(R.sana.value); };
@@ -976,7 +975,6 @@ function makeUsdForm(root, {submitText, onSubmit, onDelete}){
   R.olingan.oninput = ()=>{
     manual = R.olingan.value.trim()!=="";
     const {s,sw} = vals(), ol = num(R.olingan.value);
-    if (manual && s>0 && ol>0) R.foiz.value = +(((ol - sw)/s - 1)*100).toFixed(3);
     if (!manual) sync(); calc();
   };
   R.sana.onchange = ()=>{ if(!R.sana.value || R.sana.value>TODAY) R.sana.value=TODAY; dateUI(); haptic("sel"); api_.onDate?.(R.sana.value); };
@@ -1001,8 +999,9 @@ function makeUsdForm(root, {submitText, onSubmit, onDelete}){
       rid = d.id ?? null; R.sana.max = TODAY; R.sana.value = d.sana || TODAY;
       R.summa.value = d.summa ?? ""; R.tan.value = d.tan_foiz ?? ""; R.swift.value = d.swift ? d.swift : "";
       R.foiz.value = d.foiz!=null ? +(+d.foiz).toFixed(3) : "";
-      if (d.id){ manual = false; R.olingan.value = (+d.olingan).toFixed(2);
-        R.foiz.value = +(((d.olingan - (d.swift||0))/d.summa - 1)*100).toFixed(3);
+      if (d.id){ R.olingan.value = (+d.olingan).toFixed(2);
+        const auto = +d.summa*(1+(+d.foiz||0)/100) + (+d.swift||0);
+        manual = Math.abs(auto - d.olingan) > 0.005;
       } else { manual = false; sync(); }
       dateUI(); calc(); showErr(R.err,"");
     },
@@ -1016,7 +1015,7 @@ function makeUsdForm(root, {submitText, onSubmit, onDelete}){
 }
 
 function uTxRow(it, i){
-  const parts = [`xizmat ${pct(it.tan_foiz)}`, `mijoz ${pct(((it.olingan-(it.swift||0))/it.summa-1)*100)}`];
+  const parts = [`xizmat ${pct(it.tan_foiz)}`, `mijoz ${pct(it.foiz)}`];
   return `<button class="tx" data-id="${it.id}">
     <div class="ic">${i+1}</div>
     <div class="m">
