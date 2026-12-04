@@ -829,9 +829,8 @@ function renderReport(){
       <div class="date"><b>${dt.getUTCDate()}</b><span>${OY3[dt.getUTCMonth()]}</span></div>
       <div class="m">
         <div class="t1">${fullDate(s)}</div>
-        <div class="t2">${s===TODAY?"bugun":s===shift(TODAY,-1)?"kecha":weekday(s)} · ${x.soni} ta</div>
+        <div class="t2">${s===TODAY?"bugun":s===shift(TODAY,-1)?"kecha":weekday(s)}</div>
       </div>
-      <div class="r ${x.foyda<0?"neg":""}">${prof(x.foyda)}<small>olingan ${usd0(x.olingan)}</small></div>
       <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
     </button>`;
   }).join("") : `<div class="empty">Bu oyda o'tkazma yo'q</div>`;
@@ -1101,9 +1100,8 @@ function renderUReport(){
       <div class="date"><b>${dt.getUTCDate()}</b><span>${OY3[dt.getUTCMonth()]}</span></div>
       <div class="m">
         <div class="t1">${fullDate(s)}</div>
-        <div class="t2">${s===TODAY?"bugun":s===shift(TODAY,-1)?"kecha":weekday(s)} · ${x.soni} ta</div>
+        <div class="t2">${s===TODAY?"bugun":s===shift(TODAY,-1)?"kecha":weekday(s)}</div>
       </div>
-      <div class="r ${x.foyda<0?"neg":""}">${prof(x.foyda)}<small>summa ${usd0(x.summa)}</small></div>
       <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
     </button>`;
   }).join("") : `<div class="empty">Bu oyda dollar o'tkazma yo'q</div>`;
