@@ -294,29 +294,6 @@
   .pshare .get b{font-size:19px;color:var(--green)}
   .pshare .get b.neg{color:var(--danger)}
   .closenote{font-size:12.5px;color:var(--hint);margin:10px 2px 0}
-  .dgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:4px 0}
-  .dtile{border:0;border-radius:14px;background:var(--soft);padding:10px 4px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
-  .dtile:active{transform:scale(.96)}
-  .dtile b{font-size:22px;line-height:1.1;font-weight:750}
-  .dtile span{font-size:11px;color:var(--hint)}
-  .dtile.today{background:var(--accent);color:var(--accent-text)}
-  .dtile.today span{color:inherit;opacity:.85}
-  .txw{border-top:1px solid var(--line)}
-  .txw:first-child{border-top:0}
-  .txw > .tx{border-top:0}
-  .tx .chev{transition:transform .18s}
-  .txw.open .tx .chev{transform:rotate(90deg)}
-  .txd{display:none;margin:0 0 12px 48px;padding:6px 12px;border-radius:12px;background:var(--soft)}
-  .txw.open .txd{display:block}
-  .txd .ln{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px;border-top:1px dashed var(--line)}
-  .txd .ln:first-child{border-top:0}
-  .txd .ln span{color:var(--hint)}
-  .txd .ln b{font-weight:650;white-space:nowrap}
-  .txd .ln.fy b{color:var(--green);font-size:16px}
-  .txd .ln.fy b.neg{color:var(--danger)}
-  .txd .tx-edit{margin:6px 0 4px;width:100%;border:0;border-radius:10px;padding:9px;font-weight:650;
-    background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
-  body.viewer .txd .tx-edit{display:none}
 </style>
 </head>
 <body>
@@ -741,21 +718,16 @@ const mainForm = makeForm($("mainForm"), {
 });
 mainForm.onDate = s => loadMainDay(s);
 
-const ln = (l,v,c="",bc="") => `<div class="ln ${c}"><span>${l}</span><b class="${bc}">${v}</b></div>`;
 function txRow(it, i){
-  return `<div class="txw"><button class="tx" data-id="${it.id}">
+  return `<button class="tx" data-id="${it.id}">
     <div class="ic">${i+1}</div>
-    <div class="m"><div class="t1">${yn(it.yuan)}</div>${it.vaqt?`<div class="t2">${it.vaqt}</div>`:""}</div>
-    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
-  </button><div class="txd">
-    ${ln("Kurs", it.kurs)}
-    ${ln("Dollar", usd(it.usd))}
-    ${ln(`Tannarx <em>+${OTKAZMA}%</em>`, usd(it.tannarx))}
-    ${ln("Foiz", pct(it.foiz))}
-    ${ln("Mijozdan olingan", usd(it.olingan))}
-    ${ln("Foyda", prof(it.foyda), "fy", it.foyda<0?"neg":"")}
-    <button class="tx-edit" data-id="${it.id}">Tahrirlash</button>
-  </div></div>`;
+    <div class="m">
+      <div class="t1">${yn(it.yuan)} <i>÷ ${it.kurs}</i></div>
+      <div class="t2">${it.vaqt?it.vaqt+" · ":""}${pct(it.foiz)} · ${usd0(it.olingan)}</div>
+    </div>
+    <div class="r"><b class="${it.foyda<0?"neg":""}">${prof(it.foyda)}</b><span>tannarx ${usd0(it.tannarx)}</span></div>
+    <svg class="pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+  </button>`;
 }
 let mainDay = null;
 function fillFlow(p, j){
@@ -778,7 +750,7 @@ async function loadMainDay(s){
   try{ renderMainDay(await api("/api/day",{sana:s||mainForm.sana})); }catch(e){ toast(e.message); }
 }
 $("list").addEventListener("click", e=>{
-  const b = e.target.closest(".tx-edit"); if(!b || ROLE!=="ega") return;
+  const b = e.target.closest(".tx"); if(!b || ROLE!=="ega") return;
   const it = mainDay.items.find(x=>x.id==b.dataset.id); if(it) openEdit({...it, sana:mainDay.sana});
 });
 
@@ -851,11 +823,18 @@ function renderReport(){
   }).join("");
 
   // only days that have transfers, newest first; tap a day to see its transfers
-  $("days").innerHTML = rep.days.length ? `<div class="dgrid">${rep.days.map(x=>{
-    const s = x.sana;
-    return `<button class="drow dtile ${s===TODAY?"today":""}" data-s="${s}"><b>${pd(s).getUTCDate()}</b><span>${s===TODAY?"bugun":weekday(s)}</span></button>`;
-  }).join("")}</div>`
-    : `<div class="empty">Bu oyda o'tkazma yo'q</div>`;
+  $("days").innerHTML = rep.days.length ? rep.days.map(x=>{
+    const s = x.sana, dt = pd(s);
+    return `<button class="drow ${s===TODAY?"today":""}" data-s="${s}">
+      <div class="date"><b>${dt.getUTCDate()}</b><span>${OY3[dt.getUTCMonth()]}</span></div>
+      <div class="m">
+        <div class="t1">${fullDate(s)}</div>
+        <div class="t2">${s===TODAY?"bugun":s===shift(TODAY,-1)?"kecha":weekday(s)} · ${x.soni} ta</div>
+      </div>
+      <div class="r ${x.foyda<0?"neg":""}">${prof(x.foyda)}<small>olingan ${usd0(x.olingan)}</small></div>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>`;
+  }).join("") : `<div class="empty">Bu oyda o'tkazma yo'q</div>`;
 }
 $("days").addEventListener("click", e=>{
   const r = e.target.closest(".drow"); if(!r) return;
@@ -865,11 +844,6 @@ $("addPast").onclick = ()=>{
   const [dan,gacha] = monthBounds(curMonth);
   openEdit({sana: gacha < TODAY ? gacha : TODAY, kurs:lastKurs, foiz:lastFoiz});
 };
-
-document.addEventListener("click", e=>{
-  const t = e.target.closest(".tx"); if(!t || !t.parentElement.classList.contains("txw")) return;
-  t.parentElement.classList.toggle("open"); haptic("sel");
-});
 
 /* =================== sheets =================== */
 const stack = [];
@@ -896,7 +870,7 @@ function renderSheetDay(d){
   $("sdList").innerHTML = d.items.length ? d.items.map(txRow).join("") : `<div class="empty">Bu kunda o'tkazma yo'q</div>`;
 }
 $("sdList").addEventListener("click", e=>{
-  const b = e.target.closest(".tx-edit"); if(!b || ROLE!=="ega") return;
+  const b = e.target.closest(".tx"); if(!b || ROLE!=="ega") return;
   const it = sdData.items.find(x=>x.id==b.dataset.id); if(it) openEdit({...it, sana:sdData.sana});
 });
 $("sdAdd").onclick = ()=> openEdit({sana:$("sdAdd").dataset.s, kurs:lastKurs, foiz:lastFoiz});
@@ -1041,19 +1015,16 @@ function makeUsdForm(root, {submitText, onSubmit, onDelete}){
 }
 
 function uTxRow(it, i){
-  const sw = it.swift||0;
-  return `<div class="txw"><button class="tx" data-id="${it.id}">
+  const parts = [`xizmat ${pct(it.tan_foiz)}`, `mijoz ${pct(it.foiz)}`];
+  return `<button class="tx" data-id="${it.id}">
     <div class="ic">${i+1}</div>
-    <div class="m"><div class="t1">${usd(it.summa)}</div>${it.vaqt?`<div class="t2">${it.vaqt}</div>`:""}</div>
-    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
-  </button><div class="txd">
-    ${ln("Xizmat", `${pct(it.tan_foiz)} · ${usd(it.xizmat)}`)}
-    ${ln("Tannarx", usd(it.tannarx - sw))}
-    ${ln("Foiz", pct(it.foiz))}
-    ${ln("Mijozdan olingan", usd(it.olingan - sw))}
-    ${ln("Foyda", prof(it.foyda), "fy", it.foyda<0?"neg":"")}
-    <button class="tx-edit" data-id="${it.id}">Tahrirlash</button>
-  </div></div>`;
+    <div class="m">
+      <div class="t1">${usd(it.summa)}</div>
+      <div class="t2">${it.vaqt?it.vaqt+" · ":""}${parts.join(" · ")}</div>
+    </div>
+    <div class="r"><b class="${it.foyda<0?"neg":""}">${prof(it.foyda)}</b><span>olingan ${usd0(it.olingan-(it.swift||0))}</span></div>
+    <svg class="pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+  </button>`;
 }
 function uFlow(el, j){
   const sw = j.swift||0;   // SWIFT mijozdan olinib, o'tib ketadi — hisobotda ko'rsatilmaydi
@@ -1089,7 +1060,7 @@ async function loadUMainDay(s){
   try{ renderUMainDay(await api("/api/usd_day",{sana:s||uMainForm.sana})); }catch(e){ if(!e.pin) toast(e.message); }
 }
 $("uList").addEventListener("click", e=>{
-  const b = e.target.closest(".tx-edit"); if(!b || ROLE!=="ega") return;
+  const b = e.target.closest(".tx"); if(!b || ROLE!=="ega") return;
   const it = uMainDay.items.find(x=>x.id==b.dataset.id); if(it) openUEdit({...it, sana:uMainDay.sana});
 });
 
@@ -1124,11 +1095,18 @@ function renderUReport(){
     const show = dd===1 || dd%5===0 || s===TODAY;
     return `<div class="bar ${s===TODAY?"today":""}" title="${fullDate(s)}: ${prof(v)}"><i class="${v<0?"neg":v?"":"zero"}" style="height:${h}%"></i><em>${show?dd:""}</em></div>`;
   }).join("");
-  $("uDays").innerHTML = urep.days.length ? `<div class="dgrid">${urep.days.map(x=>{
-    const s = x.sana;
-    return `<button class="drow dtile ${s===TODAY?"today":""}" data-s="${s}"><b>${pd(s).getUTCDate()}</b><span>${s===TODAY?"bugun":weekday(s)}</span></button>`;
-  }).join("")}</div>`
-    : `<div class="empty">Bu oyda dollar o'tkazma yo'q</div>`;
+  $("uDays").innerHTML = urep.days.length ? urep.days.map(x=>{
+    const s = x.sana, dt = pd(s);
+    return `<button class="drow ${s===TODAY?"today":""}" data-s="${s}">
+      <div class="date"><b>${dt.getUTCDate()}</b><span>${OY3[dt.getUTCMonth()]}</span></div>
+      <div class="m">
+        <div class="t1">${fullDate(s)}</div>
+        <div class="t2">${s===TODAY?"bugun":s===shift(TODAY,-1)?"kecha":weekday(s)} · ${x.soni} ta</div>
+      </div>
+      <div class="r ${x.foyda<0?"neg":""}">${prof(x.foyda)}<small>summa ${usd0(x.summa)}</small></div>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>`;
+  }).join("") : `<div class="empty">Bu oyda dollar o'tkazma yo'q</div>`;
 }
 $("uDays").addEventListener("click", e=>{
   const r = e.target.closest(".drow"); if(!r) return;
@@ -1157,7 +1135,7 @@ function renderUSheetDay(d){
   $("usdList").innerHTML = d.items.length ? d.items.map(uTxRow).join("") : `<div class="empty">Bu kunda o'tkazma yo'q</div>`;
 }
 $("usdList").addEventListener("click", e=>{
-  const b = e.target.closest(".tx-edit"); if(!b || ROLE!=="ega") return;
+  const b = e.target.closest(".tx"); if(!b || ROLE!=="ega") return;
   const it = usdData.items.find(x=>x.id==b.dataset.id); if(it) openUEdit({...it, sana:usdData.sana});
 });
 $("usdAdd").onclick = ()=> openUEdit({sana:$("usdAdd").dataset.s, tan_foiz:uLast.tan, foiz:uLast.foiz});
